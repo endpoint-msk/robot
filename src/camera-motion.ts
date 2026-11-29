@@ -4,16 +4,18 @@ import { presenceLogTz, sessionsInRange } from './presence-log.js'
 import type { Storage } from './storage.js'
 
 /**
- * Движение на камере спейса, когда внутри никого из резидентов: кадр в чат резидентов.
+ * Движение на камере спейса, когда внутри никого из резидентов: клип в чат резидентов.
  *
- * Источник - лента camera-view (`events.json`): события с абсолютным временем и кадром из
- * самого подвижного момента. camera-view разбирает пятиминутный клип, когда тот дописан,
+ * Источник - лента camera-view (`events.json`): события с абсолютным временем и клипом.
+ * camera-view разбирает пятиминутную запись, когда та дописана,
  * так что событие доходит через 1-6 минут после движения. Это нам на руку: вошедший
  * резидент к этому времени обычно уже отмечен (телефон поймал Wi-Fi или чек-ин).
  */
 
 const TICK_MS = 60_000
 const FETCH_TIMEOUT_MS = 10_000
+const CLIP_TIMEOUT_MS = 30_000
+const MAX_CLIP_BYTES = 32 * 1024 * 1024
 /** Свежее событие ждёт: телефон вошедшего резидента мог ещё не поймать Wi-Fi. */
 const SETTLE_MS = 3 * 60_000
 /** Резидент ушёл меньше этого до движения - скорее всего, это он и уходил. */
@@ -22,7 +24,7 @@ const RECENT_PRESENCE_MS = 15 * 60_000
 const SERIES_GAP_MS = 15 * 60_000
 
 export type CameraMotionConfig = {
-    /** База ленты со слэшем на конце: `<feedUrl>events.json`, `<feedUrl><кадр>.jpg`. */
+    /** База ленты со слэшем на конце: `<feedUrl>events.json` и клипы `.mp4`. */
     feedUrl: string
     /** Готовый заголовок `Basic <base64>`; null - лента без пароля. */
     auth: string | null
@@ -33,7 +35,21 @@ export type CameraMotionConfig = {
 type MotionEvent = {
     start: string
     end: string
-    snapshot: string | null
+    video?: unknown
+}
+
+const isMotionVideo = (value: unknown): value is {
+    file: string
+    duration: number
+    width: number
+    height: number
+} => {
+    if (typeof value !== 'object' || value === null || !('file' in value)) return false
+    if (typeof value.file !== 'string' || !/^motion_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\+\d{5}-\d{5}\.mp4$/.test(value.file)) return false
+    return ['duration', 'width', 'height'].every((key) => {
+        const field = (value as Record<string, unknown>)[key]
+        return typeof field === 'number' && Number.isInteger(field) && field > 0
+    })
 }
 
 export const parseCameraMotionConfig = (env: {
@@ -51,13 +67,37 @@ export const parseCameraMotionConfig = (env: {
     }
 }
 
-const get = async (config: CameraMotionConfig, path: string): Promise<Response> => {
+const get = async (config: CameraMotionConfig, path: string, timeout = FETCH_TIMEOUT_MS): Promise<Response> => {
     const res = await fetch(config.feedUrl + path, {
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeout),
         headers: config.auth ? { Authorization: config.auth } : {},
     })
     if (!res.ok) throw new Error(`HTTP ${res.status} при запросе ${path}`)
     return res
+}
+
+const fetchClip = async (config: CameraMotionConfig, file: string): Promise<Uint8Array> => {
+    const response = await get(config, file, CLIP_TIMEOUT_MS)
+    if (!response.body) throw new Error('пустой ответ при скачивании клипа')
+    const reader = response.body.getReader()
+    const chunks: Uint8Array[] = []
+    let size = 0
+    try {
+        for (;;) {
+            const { done, value } = await reader.read()
+            if (done) break
+            size += value.byteLength
+            if (size > MAX_CLIP_BYTES) {
+                await reader.cancel()
+                throw new Error('клип больше 32 МиБ')
+            }
+            chunks.push(value)
+        }
+    } finally {
+        reader.releaseLock()
+    }
+    if (size === 0) throw new Error('пустой клип')
+    return Buffer.concat(chunks, size)
 }
 
 const fetchEvents = async (config: CameraMotionConfig): Promise<MotionEvent[]> => {
@@ -66,8 +106,8 @@ const fetchEvents = async (config: CameraMotionConfig): Promise<MotionEvent[]> =
     return raw
         .filter((e): e is MotionEvent =>
             typeof e === 'object' && e !== null
-            && Number.isFinite(Date.parse(e.start)) && Number.isFinite(Date.parse(e.end))
-            && (e.snapshot === null || (typeof e.snapshot === 'string' && /^cam_[\w+-]+\.jpg$/.test(e.snapshot))))
+            && typeof e.start === 'string' && typeof e.end === 'string'
+            && Number.isFinite(Date.parse(e.start)) && Number.isFinite(Date.parse(e.end)))
         .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
 }
 
@@ -98,23 +138,23 @@ const sendAlert = async (
     const replyMarkup = config.viewUrl
         ? BotKeyboard.inline([[BotKeyboard.url('▶️ Открыть запись', `${config.viewUrl}#t=${start}`)]])
         : undefined
-    let photo: Uint8Array | null = null
-    if (event.snapshot) {
+    if (isMotionVideo(event.video)) {
+        const { file, duration, width, height } = event.video
         try {
-            photo = new Uint8Array(await (await get(config, event.snapshot)).arrayBuffer())
-        } catch (err) {
-            console.warn('[camera] кадр не скачался, шлю без него:', err)
-        }
-    }
-    if (photo) {
-        try {
-            // Голые байты mtcute заливает без имени, и Telegram отвечает PHOTO_EXT_INVALID.
-            const media = InputMedia.photo(photo, { caption, fileName: 'motion.jpg', fileMime: 'image/jpeg' })
+            const clip = await fetchClip(config, file)
+            const media = InputMedia.video(clip, {
+                caption,
+                fileName: file,
+                fileMime: 'video/mp4',
+                duration,
+                width,
+                height,
+                supportsStreaming: true,
+            })
             await client.sendMedia(chatId, media, { replyMarkup })
             return
         } catch (err) {
-            // Кадр - приятное дополнение: без него оповещение всё равно должно дойти.
-            console.error('[camera] кадр не принят, шлю оповещение текстом:', err)
+            console.error('[camera] клип недоступен, шлю оповещение текстом:', err)
         }
     }
     await client.sendText(chatId, caption, { replyMarkup })
@@ -125,8 +165,15 @@ export const startCameraMotionAlerts = (
     storage: Storage,
     chatId: number,
     config: CameraMotionConfig,
-): { stop: () => void } =>
-    startHeartbeatInterval('camera', TICK_MS, () => cameraMotionTick(client, storage, chatId, config), '[camera] alerts')
+): { stop: () => void } => {
+    let inFlight: Promise<void> | undefined
+    return startHeartbeatInterval('camera', TICK_MS, () => {
+        inFlight ??= cameraMotionTick(client, storage, chatId, config).finally(() => {
+            inFlight = undefined
+        })
+        return inFlight
+    }, '[camera] alerts')
+}
 
 /** Один проход по ленте; отдельно от интервала, чтобы его можно было дёрнуть руками. */
 export const cameraMotionTick = async (
