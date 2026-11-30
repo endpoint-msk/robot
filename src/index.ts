@@ -255,6 +255,13 @@ const main = async () => {
         registerLiveChatGuard(dp, tg, liveChatId)
         console.log(`[livechat] guard active for chat ${liveChatId}`)
     }
+    // A matching command handler can consume a channel post before it is forwarded.
+    if (issuesChannelId !== null && residentsChatId !== null) {
+        registerForwarder(dp, tg, issuesChannelId, residentsChatId)
+        console.log(`[forward] forwarding ${issuesChannelId} -> ${residentsChatId}`)
+    } else if (issuesChannelId !== null) {
+        console.warn('[warn] ISSUES_CHANNEL_ID задан, но RESIDENTS_CHAT_ID нет. Пересылка постов «ищью» отключена.')
+    }
     // presence-хендлеры регистрируем РАНЬШЕ — чтобы /start в личке ловил presence,
     // а групповой /start (алиас /help) — общий обработчик ниже
     registerPresenceHandlers(dp, { client: tg, storage, residents })
@@ -315,7 +322,7 @@ const main = async () => {
     } else {
         console.warn('[warn] PRINTER_URL не задан — команда /printer отключена.')
     }
-    if (forwardFrom !== null && forwardTo !== null) {
+    if (forwardFrom !== null && forwardTo !== null && (forwardFrom !== issuesChannelId || forwardTo !== residentsChatId)) {
         registerForwarder(dp, tg, forwardFrom, forwardTo)
         console.log(`[forward] forwarding ${forwardFrom} -> ${forwardTo}`)
     }

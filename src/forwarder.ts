@@ -28,7 +28,7 @@ export const registerForwarder = (
     }
 
     dp.onNewMessage(async (msg) => {
-        if (Number(msg.chat.id) !== fromChatId) return PropagationAction.Continue
+        if (msg.isService || Number(msg.chat.id) !== fromChatId) return PropagationAction.Continue
         await forward([msg.id])
         return PropagationAction.Continue
     })
