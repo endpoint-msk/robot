@@ -24,6 +24,7 @@
 8. **Журнал присутствия** (`presence-log.ts`, `stats.ts`) - история визитов и статистика в миниаппе, раздел резидентский, отказ через `presenceNoLog`.
 9. **Аккаунты резидентов** (`authentik.ts`, `outline.ts`, `resident-access.ts`) - вступил в `RESIDENTS_CHAT_ID`: аккаунт Authentik с логином-ником из Telegram в группе `AUTHENTIK_GROUP`. Вышел: аккаунт выключен, отключён в вики, группа снята, админка и тег в чатах сняты. Кабинет в своём профиле, у дева «Создать»/«Удалить» в карточке резидента. Подробно - «Поток аккаунтов».
 10. **Движение на камере** (`camera-motion.ts`) - видео в чат резидентов, когда camera-view видит движение, а внутри никого из резидентов. Подробно - «Поток оповещений о движении».
+11. **Аптайм сервисов** (`service-status.ts`) - раз в минуту пробует робота, вики, вики-бота и камеру; раздел «Сервисы» в миниаппе (резидентам) и тревоги о сбоях в чат резидентов. Подробно - «Поток аптайма сервисов».
 
 ## Архитектура
 
@@ -115,6 +116,17 @@ webapp/               - React + Vite + TS. main.tsx → Root → App; экран
 - **Молчим, если кто-то из резидентов отмечен сейчас** (даже пришедший после движения: движение и было его приходом) **или ушёл меньше `RECENT_PRESENCE_MS` (15 мин) до движения** (журнал присутствия). «Невидимка» и `presenceNoLog` не видны - отметившийся вручную в счёт.
 - Серия: движение ближе `SERIES_GAP_MS` (15 мин) к концу прошлого оповещённого (`seriesEnd`) - второе сообщение не шлём, серию продлеваем.
 - Сообщение содержит видео и кнопку «Открыть запись» на `CAMERA_VIEW_URL#t=<мс>` (плеер за authentik). Если клип недоступен, приходит текст с той же кнопкой. Недоставленное не повторяем: курсор двигается всё равно.
+
+### Поток аптайма сервисов (`src/service-status.ts`)
+
+- Четыре сервиса: `robot` (внутренний `healthSnapshot()`, без сети), `wiki` (`GET {OUTLINE_URL}/_health`), `wiki-bot` (`GET {WIKI_BOT_HEALTH_URL}`), `camera` (`HEAD {CAMERA_MOTION_URL}events.json`). Нет переменной - сервис не пробуется и показывается как «нет данных», не как сбой.
+- **Пульс камеры - `Last-Modified` у `events.json`**: детектор перезаписывает файл через `os.replace` на каждом новом клипе, то есть раз в пять минут, поэтому его возраст ловит всю цепочку запись→детектор. Старше `CAMERA_SLOW_MS` (8 мин) - `slow`, старше `CAMERA_STALE_MS` (16 мин) - `down`. Состояние сущности в Home Assistant для этого не годится: рекордер пишет клипы и при `unavailable`.
+- Тик 60 с (`status` в пульсе), предыдущий проход не дублируется. **Инцидент открывается только на `FAILS_TO_ALERT` (3) подряд**: деплой и одиночный таймаут укладываются в два тика. Отсчёт инцидента ведётся от первого провала, а не от третьего.
+- Сырые пробы не хранятся (170 тысяч за месяц). В `state.serviceStatus` лежат последняя проба по сервису и дневные свёртки `{checks, down, slow}` за `STATUS_DAYS` (30), закрытые инциденты дописываются в `status/incidents.ndjson` рядом со стейтом.
+- Тревога в чат уходит только при `STATUS_ALERTS`: дев и прод знают один `RESIDENTS_CHAT_ID`, иначе сбой придёт дважды. Раздел в миниаппе работает всегда. В тихие часы (23-9) сообщение беззвучное, восстановление приходит ответом на тревогу.
+- Кнопка «Разбираюсь» под тревогой пишет `ackBy` в инцидент, имя видно и в чате, и на экране сервиса. Кнопка «Сервисы» ведёт в миниапп через `startappAt` (web_app-кнопки в группах запрещены).
+- Время для миниаппа считает сервер (`todayKey`, `clock` в `status.overview`): фронтовый `fmtIsoDay` работает по часам устройства, а дни аптайма нужны в поясе спейса.
+- **Сбой читается формой, а не только цветом**: день-столбик режется снизу зазором цвета карточки, доля куска - log-шкала от простоя. Зелёный и красный у iOS расходятся на ΔE 6,8 при дейтеранопии, и одной заливкой инцидент не передать.
 
 ### Поток хостинга
 
@@ -260,7 +272,7 @@ webapp/               - React + Vite + TS. main.tsx → Root → App; экран
 
 ### Поток бэкапов (`src/backup.ts`)
 
-Дев-команды, не-девам молчание, **только личка дева**; адресат расписания сверяется с `DEV_USER_IDS` на каждом тике. `/backup` - `.tar.gz` (свой ustar) из `storage.snapshot()` + `presence-log/`, `event-photos/`, `audit/`, `errors/`, тихо. `/autobackup 12h|3d|2w|1m|off` (**`m` - месяц**, календарный с зажимом). Шедулер поднимается всегда; битая `nextAt` = пора; ошибка - повтор через 15 мин.
+Дев-команды, не-девам молчание, **только личка дева**; адресат расписания сверяется с `DEV_USER_IDS` на каждом тике. `/backup` - `.tar.gz` (свой ustar) из `storage.snapshot()` + `presence-log/`, `event-photos/`, `audit/`, `errors/`, `status/`, тихо. `/autobackup 12h|3d|2w|1m|off` (**`m` - месяц**, календарный с зажимом). Шедулер поднимается всегда; битая `nextAt` = пора; ошибка - повтор через 15 мин.
 
 ### Поток знакомства (`src/onboarding.ts`, `webapp/src/screens/Onboarding.tsx`)
 
@@ -324,7 +336,7 @@ npm --prefix webapp run typecheck
 
 После любых правок - `npm run typecheck`.
 
-`.env`: обязательны `API_ID`, `API_HASH`, `BOT_TOKEN`, `ALLOWED_CHATS`. Опционально: `DATA_FILE` (`./data.json`), `SESSION_FILE` (`./bot.session`), `PRINTER_URL` + `PRINTER_AUTH`, `KEENETIC_URL`/`KEENETIC_LOGIN`/`KEENETIC_PASSWORD` (все три) + `KEENETIC_RCI_PATH` (дефолт `show/ip/hotspot`), `WEBAPP_URL` + `WEBAPP_HOST`/`WEBAPP_PORT`/`HOSTING_TZ_OFFSET_MINUTES`, `ANNOUNCE_CHANNEL_ID`, `GITHUB_REPO` (дефолт `endpoint-msk/robot`), `RESIDENTS_CHAT_ID`, `DEV_USER_IDS`, `FORWARD_FROM_CHAT`/`FORWARD_TO_CHAT` (оба), `LIVE_CHAT_ID` (гард), `MAIN_CHAT_ID` (цель выдачи админки и тега, бот - админ с правом добавлять админов и менять теги), `LIVE_CHANNEL_ID` (лайв-канал, не путать с `LIVE_CHAT_ID`), `AUTHENTIK_URL` + `AUTHENTIK_TOKEN` (+ `AUTHENTIK_GROUP`, дефолт `Residents`, `AUTHENTIK_EMAIL_DOMAIN`, дефолт `endpoint.moscow`), `OUTLINE_URL` + `OUTLINE_TOKEN` (API-ключ админа вики), `CAMERA_MOTION_URL` + `CAMERA_MOTION_AUTH` + `CAMERA_VIEW_URL` (оповещения о движении, нужен `RESIDENTS_CHAT_ID`), `HASS_URL` + `HASS_TOKEN` + `HASS_LOCK_ENTITY` (замок, все три). **В Docker `DATA_FILE` и `SESSION_FILE` - внутри примонтированного тома** (задаются в `docker-compose.yaml`).
+`.env`: обязательны `API_ID`, `API_HASH`, `BOT_TOKEN`, `ALLOWED_CHATS`. Опционально: `DATA_FILE` (`./data.json`), `SESSION_FILE` (`./bot.session`), `PRINTER_URL` + `PRINTER_AUTH`, `KEENETIC_URL`/`KEENETIC_LOGIN`/`KEENETIC_PASSWORD` (все три) + `KEENETIC_RCI_PATH` (дефолт `show/ip/hotspot`), `WEBAPP_URL` + `WEBAPP_HOST`/`WEBAPP_PORT`/`HOSTING_TZ_OFFSET_MINUTES`, `ANNOUNCE_CHANNEL_ID`, `GITHUB_REPO` (дефолт `endpoint-msk/robot`), `RESIDENTS_CHAT_ID`, `DEV_USER_IDS`, `FORWARD_FROM_CHAT`/`FORWARD_TO_CHAT` (оба), `LIVE_CHAT_ID` (гард), `MAIN_CHAT_ID` (цель выдачи админки и тега, бот - админ с правом добавлять админов и менять теги), `LIVE_CHANNEL_ID` (лайв-канал, не путать с `LIVE_CHAT_ID`), `AUTHENTIK_URL` + `AUTHENTIK_TOKEN` (+ `AUTHENTIK_GROUP`, дефолт `Residents`, `AUTHENTIK_EMAIL_DOMAIN`, дефолт `endpoint.moscow`), `OUTLINE_URL` + `OUTLINE_TOKEN` (API-ключ админа вики), `CAMERA_MOTION_URL` + `CAMERA_MOTION_AUTH` + `CAMERA_VIEW_URL` (оповещения о движении, нужен `RESIDENTS_CHAT_ID`), `WIKI_BOT_HEALTH_URL` (`/healthz` вики-бота для аптайма) + `STATUS_ALERTS` (тревоги о сбоях в чат, включать на одном стенде), `HASS_URL` + `HASS_TOKEN` + `HASS_LOCK_ENTITY` (замок, все три). **В Docker `DATA_FILE` и `SESSION_FILE` - внутри примонтированного тома** (задаются в `docker-compose.yaml`).
 
 ## Что НЕ делать
 

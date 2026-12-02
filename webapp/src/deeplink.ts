@@ -69,6 +69,12 @@ export function targetEntries(raw: string, data: Bootstrap, perspective: Perspec
     }
     case 'dues':
       return resident && data.dues ? [{ name: 'dues' }] : []
+    case 'services':
+      // Кнопка «Сервисы» под тревогой ведёт сюда; `services-<id>` сразу в сам сервис.
+      if (!resident) return []
+      return arg
+        ? [{ name: 'services' }, { name: 'service', params: { serviceId: arg } }]
+        : [{ name: 'services' }]
   }
   return []
 }

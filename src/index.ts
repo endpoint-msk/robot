@@ -23,6 +23,7 @@ import {
 import { KeeneticClient, parseKeeneticConfig } from './keenetic.js'
 import { LockClient, parseLockConfig } from './lock.js'
 import { parseCameraMotionConfig, startCameraMotionAlerts } from './camera-motion.js'
+import { parseServiceStatusConfig, registerServiceStatusHandlers, setStatusBotLink, startServiceStatus } from './service-status.js'
 import { createTelegramResidentDirectory } from './residents.js'
 import {
     dropMacPresence,
@@ -330,6 +331,17 @@ const main = async () => {
     const self = await tg.start({ botToken })
     console.log(`Logged in as @${self.username ?? self.id} (${self.displayName})`)
 
+    // Конфиг проб аптайма: нужен и миниаппу (витрина «Сервисы»), и шедулеру ниже,
+    // поэтому парсится до старта веб-сервера, которому уезжает в deps.
+    const statusConfig = parseServiceStatusConfig({
+        outlineUrl: process.env.OUTLINE_URL,
+        wikiBotUrl: process.env.WIKI_BOT_HEALTH_URL,
+        cameraUrl: process.env.CAMERA_MOTION_URL,
+        cameraAuth: process.env.CAMERA_MOTION_AUTH,
+        alerts: process.env.STATUS_ALERTS,
+        residentsChatId,
+    })
+
     // Миниапп хостинга: HTTP-сервер, deep link для кнопок в группах и кнопка меню
     // рядом с полем ввода (web_app; ставится API-вызовом, BotFather не нужен).
     let webappServer: { stop: () => void } | null = null
@@ -350,6 +362,7 @@ const main = async () => {
             hasPrinter: printerUrl !== null,
             createIssuesInvite: issuesInvite,
             lock,
+            statusConfig,
             bot: { username: self.username ?? null, name: self.displayName },
         })
         if (self.username) {
@@ -361,6 +374,7 @@ const main = async () => {
             setHostingBoardLink(botLink)
             setInlineMiniappLink(botLink)
             setEventAnnounceLink(botLink)
+            setStatusBotLink(botLink)
         }
         // Появился в спейсе — напомнить про сегодняшние заявки без хоста.
         setHostingReminder({ webappUrl: webappConfig.publicUrl, tzOffsetMinutes: hostingTzOffset })
@@ -488,6 +502,25 @@ const main = async () => {
     } else if (cameraMotionConfig !== null) {
         console.warn('[warn] CAMERA_MOTION_URL задан, но RESIDENTS_CHAT_ID нет — оповещениям о движении некуда писать.')
     }
+
+    // Аптайм сервисов спейса. Пробы идут всегда (история нужна и без тревог), а писать
+    // в чат разрешает только STATUS_ALERTS: дев-стенд знает тот же RESIDENTS_CHAT_ID,
+    // и без флага каждая тревога приходила бы в чат дважды.
+    const statusDeps = {
+        client: tg,
+        storage,
+        residents,
+        config: statusConfig,
+        webappUrl: webappConfig?.publicUrl ?? null,
+    }
+    const serviceStatus = startServiceStatus(statusDeps)
+    registerServiceStatusHandlers(dp, statusDeps)
+    console.log(
+        statusConfig.alertChatId === null
+            ? '[status] пробы сервисов идут, тревоги выключены (STATUS_ALERTS)'
+            : `[status] тревоги о сбоях сервисов уходят в чат ${statusConfig.alertChatId}`,
+    )
+
     let macPoller: { stop: () => void; triggerNow: () => Promise<void> } | null = null
     if (keeneticConfig !== null) {
         macPoller = startMacPresencePoller(tg, storage, residents, new KeeneticClient(keeneticConfig))
@@ -610,6 +643,7 @@ const main = async () => {
         accessReconciler?.stop()
         printerWatcher?.stop()
         cameraMotion?.stop()
+        serviceStatus.stop()
         macPoller?.stop()
         webappServer?.stop()
         // Записи в Storage поставлены в очередь и могут быть ещё в полёте: без ожидания

@@ -255,9 +255,26 @@ export const icons = {
       <path d="M9 8.2v4.4M7 10.8l2 1.9 2-1.9" fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ),
+  /** Сервис «Робот»: голова бота с антенной. На плитке .row-icon, белым. */
+  robot: (size = 18, color = '#fff'): ReactElement => (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="4.5" y="8" width="15" height="11" rx="3.4" fill="none" stroke={color} strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M12 8V5.1" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
+      <circle cx="12" cy="4" r="1.15" fill={color} />
+      <path d="M9.4 13v.7M14.6 13v.7" stroke={color} strokeWidth="2" strokeLinecap="round" />
+      <path d="M2.7 12.6v2.4M21.3 12.6v2.4" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  ),
+  /** Сервис «Вики-бот»: лента/RSS. На плитке .row-icon, белым. */
+  feed: (size = 18, color = '#fff'): ReactElement => (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 18.5a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.8z" fill={color} />
+      <path d="M4.5 10.6a7 7 0 0 1 7 7" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" />
+      <path d="M4.5 5.4a12.2 12.2 0 0 1 12.2 12.2" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" />
+    </svg>
+  ),
   /** Запрет («заблокировать») — кружок с косой чертой. */
-  ban: (size: number, color: string): ReactElement => (
-    <svg width={size} height={size} viewBox="0 0 20 20">
+  ban: (size: number, color: string): ReactElement => (    <svg width={size} height={size} viewBox="0 0 20 20">
       <circle cx="10" cy="10" r="7.2" fill="none" stroke={color} strokeWidth="1.7" />
       <path d="M5 5l10 10" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
     </svg>

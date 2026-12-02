@@ -688,6 +688,39 @@ export type AnnounceLatest = {
 }
 export type AnnounceSendResult = { sent: number; failed: number }
 
+/** Аптайм сервисов спейса (`status.overview`), см. src/service-status.ts. */
+export type ServiceId = 'robot' | 'wiki' | 'wiki-bot' | 'camera'
+export type ServiceState = 'up' | 'slow' | 'down' | 'unknown'
+export type ServiceDayView = { dateKey: string; uptime: number | null; downMinutes: number; slowMinutes: number }
+export type ServiceView = {
+  id: ServiceId
+  state: ServiceState
+  uptime: number | null
+  note: string | null
+  metric: string | null
+  checkedAt: string | null
+  incident: { clock: string; minutes: number; kind: 'slow' | 'down'; ackBy: string | null } | null
+  days: ServiceDayView[]
+}
+export type ServiceIncidentView = {
+  id: string
+  service: ServiceId
+  kind: 'slow' | 'down'
+  dayKey: string
+  clock: string
+  clockEnd: string | null
+  note: string | null
+  ackBy: string | null
+  ongoing: boolean
+  minutes: number
+}
+export type StatusOverview = {
+  todayKey: string
+  services: ServiceView[]
+  incidents: ServiceIncidentView[]
+  alertsOn: boolean
+}
+
 /** Форма ошибки API: сервер шлёт человекочитаемый message + машинный error-код. */
 export class ApiError extends Error {
   code?: string

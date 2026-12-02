@@ -18,6 +18,7 @@
        читался, а не пропадал. Тоже готовым цветом, по той же причине, что и --bg-glass. */
     --bg-edge: rgba(242, 242, 247, 0.5);
     --card: #ffffff;
+    --day-up: #52c46e;
     --text: #1c1c1e;
     /* rgb-тройка вторичного цвета: из неё собираются все полупрозрачные оттенки. */
     --sec: 60, 60, 67;
@@ -99,6 +100,7 @@
 }
 
 :root[data-theme="dark"] {
+    --day-up: rgba(52, 199, 89, 0.5);
     --bg: #000000;
     --bg-0: rgba(0, 0, 0, 0);
     --bg-glass: rgba(0, 0, 0, 0.82);
@@ -5986,3 +5988,73 @@ button.heat-cell.now.zero:not(.picked), button.heat-cell.now.nodata:not(.picked)
 .dust-layer { position: fixed; pointer-events: none; z-index: 95; }
 /* Свайп назад поднимает экран над прежним (z-index: 1), а его нижняя панель едет вместе с ним. */
 .screen.swiped ~ .bar-portal .bottom-bar { z-index: 2; }
+
+/* --- Дашборд сервисов (screens/Services.tsx, Service.tsx) ----------------------
+   Токены те же, что у остальных карточек. Своя палитра не вводится: состояние несёт
+   капсула .ob-tag (green/warn/down) и форма столбика, а не фон. */
+
+/* Заголовок секции с правым довеском («30 дней», аптайм). Flex включается только у
+   таких заголовков: у остальных .section-title блочный, и его ломать нельзя. */
+.section-title:has(.aside) { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.section-title .aside { letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+/* Три числа за 30 дней: аптайм, сбои, простой. Делитель — тонкая внутренняя линия. */
+/* minmax(0, …), а не голые fr: у fr-колонки min-width равен auto, и «30 мин» не давало
+   сетке сжаться — карточка вылезала за колонку, а с ней уезжала вся страница. */
+.stats3 { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }
+.stats3 .stat { padding: 14px var(--row-x) 13px; }
+.stats3 .stat + .stat { box-shadow: inset 0.5px 0 0 var(--sep); }
+.stat-num { font-size: 30px; font-weight: 700; letter-spacing: -0.6px; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-lbl { font-size: 13px; color: var(--text-2); margin-top: 3px; }
+
+/* Строка сервиса: шапка (иконка, имя, капсула, шеврон), полоска дней, подвал. Это
+   кнопка во всю ширину карточки — те же отступы, что у .row, но высота по содержимому. */
+.svc { display: block; width: 100%; margin: 0; padding: 12px var(--row-x) 13px; border: 0; background: transparent; text-align: left; color: inherit; font: inherit; }
+.svc.tappable { cursor: pointer; }
+.svc.tappable:active { background-color: rgba(var(--sec), 0.06); }
+.svc-head { display: flex; align-items: center; gap: 12px; }
+.svc-text { flex: 1; min-width: 0; }
+.svc-name { font-size: 17px; font-weight: 600; line-height: 1.25; }
+.svc-sub { font-size: 13px; color: var(--text-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.svc-chev { display: flex; margin-left: -4px; }
+.svc-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.svc-foot b { font-weight: 600; color: var(--text); }
+.svc-foot span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip-card { padding: 12px var(--row-x) 14px; }
+
+/* Полоска по дням: день — столбик, сбой отрезает его низ зазором цвета карточки
+   (читается формой, не только цветом). Высота куска приходит инлайном из доли простоя. */
+.day-strip { display: flex; gap: 3px; height: 30px; margin-top: 12px; touch-action: pan-y; }
+.day-strip.tall { height: 44px; }
+.day-bar { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; cursor: default; }
+.day-bar i { display: block; border-radius: 2.5px; }
+/* Зелёный столбика - токен темы, а не одна прозрачность на обе: на белой карточке
+   rgba(52,199,89,.5) сводится к #99e3ad (L 0.85), и красный разрез на нём почти не
+   виден. В светлой берём плотный зелёный, в тёмной полупрозрачный - он там и так
+   отходит от красного (проверено scripts/validate_palette.js из скила dataviz). */
+.db-up { flex: 1; background: var(--day-up); }
+.db-slow { background: var(--orange); }
+.db-down { background: var(--red); }
+.db-none { flex: 1; background: rgba(var(--sec), 0.1); }
+
+
+/* Легенда полоски: мини-столбики тех же цветов. */
+
+/* Капсула «сбой» (.ob-tag.down): рядом с green/warn/gray, цветом красного статуса. */
+.ob-tag.down { background: rgba(255, 59, 48, 0.16); color: var(--red); }
+:root[data-theme="dark"] .ob-tag.down { background: rgba(255, 69, 58, 0.22); }
+
+/* Экран сервиса: крупно длительность/вердикт, причина, строка «разбирается». */
+.svc-hero { padding: 14px var(--row-x) 0; }
+.svc-hero .hero-top { display: flex; align-items: center; justify-content: space-between; }
+.svc-hero .hero-since { font-size: 15px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.svc-hero .hero-num { font-size: 64px; font-weight: 800; letter-spacing: -2px; line-height: 1; margin-top: 12px; font-variant-numeric: tabular-nums; }
+/* Зазор задаёт отступ, а не пробел в строке: пробел перед span схлопывается в разметке
+   JSX, и «13мин» слипалось. */
+.svc-hero .hero-num .num-unit { font-size: 28px; font-weight: 700; letter-spacing: -0.4px; margin-left: 6px; }
+.stat-num .num-unit { font-size: 17px; font-weight: 600; letter-spacing: 0; margin-left: 3px; color: var(--text-2); }
+/* Подпись под крупным числом: что это за число. Как в обзоре статистики. */
+.svc-hero .hero-cap { font-size: 13px; color: var(--text-2); margin-top: 4px; }
+.svc-hero .hero-text { font-size: 15px; line-height: 1.4; color: var(--text-2); margin: 12px 0 14px; text-wrap: pretty; }
+.svc-hero .sep { margin: 0 calc(-1 * var(--row-x)); }
+.svc-hero .hero-row { margin: 0 calc(-1 * var(--row-x)); }

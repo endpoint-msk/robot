@@ -159,6 +159,10 @@ export class Storage {
             issuesChannelAccess: parsed.issuesChannelAccess ?? {},
             onboardingSince: typeof parsed.onboardingSince === 'string' ? parsed.onboardingSince : '',
             door: parsed.door ?? null,
+            serviceStatus: {
+                services: parsed.serviceStatus?.services ?? {},
+                days: parsed.serviceStatus?.days ?? {},
+            },
         }
     }
 

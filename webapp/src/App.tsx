@@ -41,6 +41,8 @@ import { Route } from './screens/Route'
 import { Dev } from './screens/Dev'
 import { DevEdit } from './screens/DevEdit'
 import { Residents } from './screens/Residents'
+import { Services } from './screens/Services'
+import { Service } from './screens/Service'
 import { ResidentProfile } from './screens/ResidentProfile'
 import { Announce } from './screens/Announce'
 import { Onboarding } from './screens/Onboarding'
@@ -80,6 +82,8 @@ const SCREENS: Record<ScreenName, ComponentType> = {
   devEdit: DevEdit,
   residents: Residents,
   residentProfile: ResidentProfile,
+  services: Services,
+  service: Service,
   announce: Announce,
   onboarding: Onboarding,
   wrap: Wrap,

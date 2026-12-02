@@ -43,6 +43,8 @@ export type ScreenName =
   | 'devEdit'
   | 'residents'
   | 'residentProfile'
+  | 'services'
+  | 'service'
   | 'announce'
   | 'onboarding'
   | 'wrap'

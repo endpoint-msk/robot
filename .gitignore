@@ -6,6 +6,10 @@ data.json
 data.json.*
 event-photos/
 audit/
+# Журналы рядом со стейтом: визиты резидентов, ошибки, сбои сервисов. Репозиторий публичный.
+presence-log/
+errors/
+status/
 bot.session
 bot.session-*
 *.log

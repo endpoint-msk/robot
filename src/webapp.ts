@@ -156,6 +156,7 @@ import {
 } from './events.js'
 import { syncHostingBoard } from './hosting-board.js'
 import { healthSnapshot } from './health.js'
+import { buildStatusOverview, type ServiceStatusConfig } from './service-status.js'
 import {
     activeDuesPeriod,
     buildDuesCsv,
@@ -476,6 +477,7 @@ const METHOD_CLASS: Record<string, RateClass> = {
     'guests.search': 'read',
     'guest.requests': 'read',
     'stats.overview': 'read',
+    'status.overview': 'read',
     'stats.days': 'read',
     'stats.day': 'read',
     'stats.person': 'read',
@@ -748,6 +750,8 @@ export type WebappDeps = {
     outline: OutlineClient | null
     /** Бот, как его видят в чатах: ник для диплинков из знакомства, имя для сцен в нём. */
     bot: { username: string | null; name: string }
+    /** Аптайм сервисов спейса: конфиг проб для витрины «Сервисы». */
+    statusConfig: ServiceStatusConfig
 }
 
 type ApiContext = WebappDeps & {
@@ -2935,6 +2939,12 @@ const handleApi = async (ctx: ApiContext, method: string): Promise<void> => {
             // статистике вечно отбивались бы 404-кой.
             for (const p of view.top) discloseUser(p.userId)
             sendJson(res, 200, view)
+            return
+        }
+
+        case 'status.overview': {
+            if (!requireResident()) return
+            sendJson(res, 200, await buildStatusOverview(storage, ctx.statusConfig))
             return
         }
 

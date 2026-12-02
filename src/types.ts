@@ -194,6 +194,8 @@ export type State = {
      * отдаётся без авторизации. Наружу уходит только резидентам.
      */
     door: DoorCode | null
+    /** Аптайм сервисов спейса: последняя проба и дневные итоги (service-status.ts). */
+    serviceStatus: ServiceStatusState
 }
 
 /** Знакомство резидента с ботом: когда вступил, позвали ли в личку, дошёл ли до конца. */
@@ -864,6 +866,50 @@ export type CameraMotionState = {
     seriesEnd: string | null
 }
 
+export type ServiceId = 'robot' | 'wiki' | 'wiki-bot' | 'camera'
+
+/**
+ * Состояние сервиса по последней пробе. `slow` - жив, но деградировал: отклик дольше
+ * порога, у робота отвалился поллер, у камеры клипы отстают на цикл.
+ */
+export type ServiceState = 'up' | 'slow' | 'down'
+
+/** Сбой от открытия до закрытия. Пока открыт, живёт в `ServiceStatusEntry.incident`. */
+export type ServiceIncident = {
+    id: string
+    service: ServiceId
+    kind: 'slow' | 'down'
+    since: string
+    /** null - сбой идёт. */
+    until: string | null
+    note: string | null
+    /** Чат и сообщение тревоги: восстановление уходит ответом на неё. */
+    chatId: number | null
+    messageId: number | null
+    /** Кто нажал «Разбираюсь». */
+    ackBy: { userId: number; name: string } | null
+}
+
+export type ServiceStatusEntry = {
+    state: ServiceState
+    /** Сколько проб подряд в этом состоянии: тревога только с третьего провала. */
+    streak: number
+    at: string
+    latencyMs: number | null
+    note: string | null
+    metric: string | null
+    incident: ServiceIncident | null
+}
+
+/** Итог дня одного сервиса: сколько проб и сколько из них неудачных. */
+export type ServiceDay = { checks: number; down: number; slow: number }
+
+export type ServiceStatusState = {
+    services: Partial<Record<ServiceId, ServiceStatusEntry>>
+    /** Ключ - день `YYYY-MM-DD` по поясу спейса, внутри - по сервису. Окно 30 дней. */
+    days: Record<string, Partial<Record<ServiceId, ServiceDay>>>
+}
+
 /** Отметка резидента, что он сейчас внутри хакерспейса. */
 export type ResidentPresence = {
     userId: number
@@ -948,6 +994,7 @@ export const emptyState = (): State => ({
     issuesChannelAccess: {},
     onboardingSince: '',
     door: null,
+    serviceStatus: { services: {}, days: {} },
 })
 
 /** Дефолт взносов: подсистема выключена, ставки хакерспейса, сбор 1-го числа. */

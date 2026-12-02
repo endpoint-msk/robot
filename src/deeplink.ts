@@ -25,6 +25,9 @@ export const eventAppsTarget = (id: string): string => `apps-${id}`
 
 export const DUES_TARGET = 'dues'
 
+/** Дашборд сервисов; с id - сразу экран сервиса (кнопка под тревогой о сбое). */
+export const servicesTarget = (serviceId?: string): string => (serviceId ? `services-${serviceId}` : 'services')
+
 /** URL web_app-кнопки в личке. */
 export const webappAt = (webappUrl: string, target: string): string => `${webappUrl}?to=${target}`
 

@@ -30,6 +30,10 @@ export function screenTitle(entry: NavEntry, data: Bootstrap | null): string {
       return tr('Архив', "Archive")
     case 'stats':
       return tr('Статистика', "Stats")
+    case 'services':
+      return tr('Сервисы', "Services")
+    case 'service':
+      return tr('Сервис', "Service")
     case 'statsDays':
       return tr('История по дням', "Daily history")
     case 'dues':

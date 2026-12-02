@@ -444,6 +444,14 @@ export function Settings() {
           </>
         )}
       </div>
+      <SectionTitle>{tr("Спейс", "Space")}</SectionTitle>
+      <div className="card">
+        <button type="button" className="row tappable" onClick={() => push('services')}>
+          <span className="row-label">{tr("Сервисы", "Services")}<span className="row-sublabel">{tr("Робот, вики, камера: что работает", "Robot, wiki, camera: what's up")}</span>
+          </span>
+          <div className="row-right">{icons.chevron()}</div>
+        </button>
+      </div>
       <LanguageSection />
       <PresenceCard s={s} />
       <NotifySection s={s} />
