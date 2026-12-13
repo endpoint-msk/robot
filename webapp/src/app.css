@@ -5530,6 +5530,25 @@ button.heat-cell.now.zero:not(.picked), button.heat-cell.now.nodata:not(.picked)
 .ob-pay-line.ok { background: var(--green-soft); color: var(--ok-fg); }
 .ob-pay [data-st="1"], .ob-pay [data-st="2"] { opacity: 0; }
 
+/* Аккаунт: страница входа Authentik, кнопка Telegram проходит путь входа как «Я внёс». */
+.ob-auth { position: absolute; left: 46.5px; top: 50px; width: 300px; padding: 10px 16px 16px; border-radius: 22px; background: var(--card); box-shadow: var(--ob-lift); }
+.ob-auth-url {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    margin: 0 -6px 16px;
+    border-radius: 10px;
+    background: rgba(120, 120, 128, 0.12);
+    font-size: 13px;
+    color: var(--text-2);
+}
+.ob-auth-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.ob-auth-field { height: 40px; margin-top: 6px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(var(--sec), 0.2); }
+.ob-auth .ob-pay-act { margin-top: 12px; }
+.ob-auth [data-st="1"], .ob-auth [data-st="2"] { opacity: 0; }
+
 /* Готово: карта резидента в стиле карты Endpoint, на ленте. Карта рисуется в 240×390
    и ужимается под сцену (--ob-pass-k); точка подвеса над картой, лента уходит за
    верхний край сцены. */

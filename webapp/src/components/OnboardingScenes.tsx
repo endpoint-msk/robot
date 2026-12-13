@@ -453,6 +453,38 @@ export function DuesScene({ label, amount, sub }: { label: string; amount: strin
   )
 }
 
+/** Страница входа Authentik: адрес, поле логина и кнопка Telegram, которая проходит путь входа. */
+export function AccountScene({ host }: { host: string }) {
+  return (
+    <div className="ob-scene" aria-hidden="true">
+      <div className="ob-auth">
+        {host ? (
+          <div className="ob-auth-url">
+            {icons.lockSmall()}
+            <span>{host}</span>
+          </div>
+        ) : null}
+        <div className="ob-auth-label">{tr('Логин или почта', 'Username or email')}</div>
+        <div className="ob-auth-field" />
+        <div className="ob-pay-act">
+          {/* Подпись кнопки Authentik не переводит: на русской странице она та же. */}
+          <span className="ob-pay-btn" data-st="0">
+            Continue with Telegram
+          </span>
+          <span className="ob-pay-line" data-st="1">
+            {icons.telegram(17, 'currentColor')}
+            {tr('Подтвердите вход в Telegram', 'Confirm in Telegram')}
+          </span>
+          <span className="ob-pay-line ok" data-st="2">
+            {icons.check(15, 'currentColor', 2.2)}
+            {tr('Вы в вики', "You're in the wiki")}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** Модель на столе принтера: превью gcode, как его присылает /printer. */
 const PrinterModel = () => (
   <svg width="120" height="84" viewBox="0 0 120 84">

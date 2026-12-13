@@ -552,6 +552,8 @@ export type OnboardingInfo = {
   bot: string | null
   /** Имя бота, как его видно в чате. */
   botName: string
+  /** Вики спейса: шаг про аккаунт зовёт туда войти. */
+  wikiUrl?: string | null
 }
 
 /** Резидент в сотах на обложке знакомства. inside: отмечен в спейсе с ником. */

@@ -54,7 +54,7 @@ import { setPresenceLogTz } from './presence-log.js'
 import { parseWebappConfig, startWebappServer } from './webapp.js'
 import { buildAdminTargets } from './resident-admin.js'
 import { AuthentikClient, parseAuthentikConfig } from './authentik.js'
-import { OutlineClient, parseOutlineConfig } from './outline.js'
+import { OutlineClient, parseOutlineConfig, wikiBaseUrl } from './outline.js'
 import { registerResidentAccessHandlers, startAccessReconciler } from './resident-access.js'
 import { rememberTelegramLanguage, tr, userLocale, withLocale } from './i18n.js'
 import { insideCommand, privateCommands } from './bot-language-commands.js'
@@ -359,6 +359,7 @@ const main = async () => {
             adminTargets,
             authentik,
             outline,
+            wikiUrl: wikiBaseUrl(process.env.OUTLINE_URL),
             hasPrinter: printerUrl !== null,
             createIssuesInvite: issuesInvite,
             lock,

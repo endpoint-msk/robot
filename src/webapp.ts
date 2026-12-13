@@ -748,6 +748,8 @@ export type WebappDeps = {
     authentik: AuthentikClient | null
     /** Вики (OUTLINE_*): возвращаемому резиденту снимается отключение. */
     outline: OutlineClient | null
+    /** Адрес вики для знакомства: шаг про аккаунт зовёт туда войти. null - строки нет. */
+    wikiUrl: string | null
     /** Бот, как его видят в чатах: ник для диплинков из знакомства, имя для сцен в нём. */
     bot: { username: string | null; name: string }
     /** Аптайм сервисов спейса: конфиг проб для витрины «Сервисы». */
@@ -1318,6 +1320,7 @@ const buildBootstrap = (ctx: ApiContext) => {
                     issuesChannel: ctx.createIssuesInvite !== null,
                     bot: ctx.bot.username,
                     botName: ctx.bot.name,
+                    wikiUrl: ctx.wikiUrl,
                 },
             }
             : {}),

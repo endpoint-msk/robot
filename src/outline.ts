@@ -17,11 +17,17 @@ export type OutlineConfig = {
     token: string
 }
 
+/** Адрес вики из OUTLINE_URL без хвостового слэша. Токен для него не нужен: по нему вики открывают люди. */
+export const wikiBaseUrl = (raw: string | undefined): string | null => {
+    const url = raw?.trim()
+    if (!url) return null
+    return (/^https?:\/\//i.test(url) ? url : `https://${url}`).replace(/\/+$/, '')
+}
+
 export const parseOutlineConfig = (env: { url: string | undefined; token: string | undefined }): OutlineConfig | null => {
-    const rawUrl = env.url?.trim()
+    const baseUrl = wikiBaseUrl(env.url)
     const token = env.token?.trim()
-    if (!rawUrl || !token) return null
-    const baseUrl = (/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`).replace(/\/+$/, '')
+    if (!baseUrl || !token) return null
     return { baseUrl, token }
 }
 

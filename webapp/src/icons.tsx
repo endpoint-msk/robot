@@ -346,6 +346,12 @@ export const icons = {
       <path d="M5.2 15.6c.9-1.9 2.7-3 4.8-3s3.9 1.1 4.8 3" fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   ),
+  key: (size: number, color: string): ReactElement => (
+    <svg width={size} height={size} viewBox="0 0 20 20">
+      <circle cx="6.4" cy="10" r="3.4" fill="none" stroke={color} strokeWidth="1.8" />
+      <path d="M9.8 10h7.6M14.4 10v2.8M17.4 10v2.2" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  ),
   /** Дверь подъезда: строка домофона. */
   door: (size: number, color: string): ReactElement => (
     <svg width={size} height={size} viewBox="0 0 20 20">

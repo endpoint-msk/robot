@@ -37,13 +37,15 @@ import { pushOverlay } from '../overlays'
 import { getState, resetRoot, setData, useParams, useStore } from '../store'
 import { applyTheme, sec } from '../theme'
 import { eventPhotoUrl } from '../links'
-import { haptic, openBotSection, setBottomBarColor, setHeaderColor, switchInline, tg } from '../telegram'
+import { haptic, openBotSection, openUrl, setBottomBarColor, setHeaderColor, switchInline, tg } from '../telegram'
 import type { Bootstrap, NotifyPrefs, OnboardingPerson, User } from '../types'
 import { NotifyIcon, Sep, SwitchRow } from '../components/common'
 import { AnimContext } from '../components/Screen'
 import { bindPhone } from '../components/MacSheet'
 import { IssuesChannelRow } from '../components/IssuesChannelRow'
+import { ServiceIcon } from '../components/status'
 import {
+  AccountScene,
   BotScene,
   CoverScene,
   DoneScene,
@@ -74,6 +76,7 @@ const buildSteps = (d: Bootstrap): Step[] => [
   { id: 'guests', tone: 'orange', flat: true },
   { id: 'events', tone: 'purple' },
   ...(hasDuesStep(d) ? [{ id: 'dues' as const, tone: 'green' as const }] : []),
+  ...(d.accountUrl ? [{ id: 'account' as const, tone: 'blue' as const }] : []),
   { id: 'bot', tone: 'gray', flat: true, art: 'wall' },
   { id: 'done', tone: 'green', flat: true, art: 'pass' },
 ]
@@ -500,6 +503,15 @@ const isoDay = (iso: string): string | null => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** Домен ссылки для подписи: «wiki.endpoint.moscow». */
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).host
+  } catch {
+    return ''
+  }
+}
+
 /** «Заявки на сегодня, ивенты, взносы»: что придёт в личку после знакомства. */
 const notifySummary = (s: { notify: NotifyPrefs; eventNotify: NotifyPrefs }, dues: boolean | null): string => {
   const parts: string[] = []
@@ -797,6 +809,8 @@ export function Onboarding() {
             sub={tr(`Бот напишет ${nextCollection.date}`, `The bot will message you on ${nextCollection.date}`)}
           />
         ) : null
+      case 'account':
+        return <AccountScene host={d.accountUrl ? hostOf(d.accountUrl) : ''} />
       case 'bot':
         return <BotScene printer={info?.printer ?? false} time={d.nowTime} finish={finishAt(d.nowTime)} board={board} />
       case 'done':
@@ -1061,6 +1075,44 @@ export function Onboarding() {
                     </div>
                   </>
                 ) : null}
+              </div>
+            </div>
+          </>
+        )
+      }
+      case 'account': {
+        const accountUrl = d.accountUrl
+        if (!accountUrl) return null
+        const wikiUrl = info?.wikiUrl || null
+        const external = <span className="row-right">{icons.external(sec(0.3))}</span>
+        return (
+          <>
+            {text(
+              tr('Аккаунт спейса', 'Your space account'),
+              tr(
+                'Authentik - ваш аккаунт резидента, через него входят в вики и другие сервисы спейса. Пока пароля нет, входите кнопкой Telegram. Пароль задаётся в кабинете, он есть и в вашем профиле в настройках.',
+                'Authentik is your resident account for the wiki and other space services. Until you set a password, sign in with the Telegram button. You set one on your account page, also found in your profile in Settings.',
+              ),
+            )}
+            <div className="ob-extra">
+              <div className="card">
+                {wikiUrl ? (
+                  <>
+                    <button type="button" className="row tappable" onClick={() => openUrl(wikiUrl)}>
+                      <InfoRow tile={<ServiceIcon id="wiki" />} label={tr('Открыть вики', 'Open the wiki')} sub={hostOf(wikiUrl)} right={external} />
+                    </button>
+                    <Sep inset="icon" />
+                  </>
+                ) : null}
+                <button type="button" className="row tappable" onClick={() => openUrl(accountUrl)}>
+                  <InfoRow
+                    icon={icons.key(18, '#fff')}
+                    color="var(--gray)"
+                    label={tr('Задать пароль', 'Set a password')}
+                    sub={tr('В кабинете: шестерёнка, затем «Изменить пароль»', 'Account page: gear icon, then “Change password”')}
+                    right={external}
+                  />
+                </button>
               </div>
             </div>
           </>

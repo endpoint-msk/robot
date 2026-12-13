@@ -387,7 +387,28 @@ const meLine = (st: HTMLElement, t: number, a: number): void => {
   if (me) me.style.backgroundColor = `rgba(52,199,89,${mix(0.5, 0.2, pr(t, a + 450, 900)).toFixed(3)})`
 }
 
-export type SceneName = 'cover' | 'presence' | 'mac' | 'notify' | 'guests' | 'events' | 'dues' | 'bot' | 'done'
+/**
+ * Карточка с действием в три состояния (`data-st`): кнопка нажимается, ответ ждёт,
+ * исход встаёт на её место.
+ */
+const actionStates = (st: HTMLElement, t: number, card: string): void => {
+  rise(q(st, card), t, 0, 460, 18)
+  const w1 = pr(t, 1180, 220)
+  const w2 = pr(t, 2400, 220)
+  const w = [1 - w1, w1 * (1 - w2), w2]
+  for (const el of qa(st, '[data-st]')) {
+    const v = w[Number(el.dataset.st)] ?? 0
+    el.style.opacity = String(v)
+  }
+  const btn = q(st, '.ob-pay-btn')
+  if (btn) {
+    const k = pulse(t, 960, 240)
+    btn.style.transform = `scale(${(1 - 0.04 * k).toFixed(4)})`
+    btn.style.filter = `brightness(${(1 - 0.14 * k).toFixed(3)})`
+  }
+}
+
+export type SceneName = 'cover' | 'presence' | 'mac' | 'notify' | 'guests' | 'events' | 'dues' | 'account' | 'bot' | 'done'
 
 type Scene = { dur: number; render: (st: HTMLElement, t: number, hive: HiveState) => void }
 
@@ -490,25 +511,9 @@ export const SCENES: Record<SceneName, Scene> = {
     },
   },
   // Одна карточка проходит путь отметки: «Я внёс», сверка, зачёт.
-  dues: {
-    dur: 3000,
-    render: (st, t) => {
-      rise(q(st, '.ob-pay'), t, 0, 460, 18)
-      const w1 = pr(t, 1180, 220)
-      const w2 = pr(t, 2400, 220)
-      const w = [1 - w1, w1 * (1 - w2), w2]
-      for (const el of qa(st, '[data-st]')) {
-        const v = w[Number(el.dataset.st)] ?? 0
-        el.style.opacity = String(v)
-      }
-      const btn = q(st, '.ob-pay-btn')
-      if (btn) {
-        const k = pulse(t, 960, 240)
-        btn.style.transform = `scale(${(1 - 0.04 * k).toFixed(4)})`
-        btn.style.filter = `brightness(${(1 - 0.14 * k).toFixed(3)})`
-      }
-    },
-  },
+  dues: { dur: 3000, render: (st, t) => actionStates(st, t, '.ob-pay') },
+  // Тот же путь у входа: кнопка Telegram, подтверждение в Telegram, вики открыта.
+  account: { dur: 3000, render: (st, t) => actionStates(st, t, '.ob-auth') },
   // Команда уходит, бот печатает, приходит ответ.
   bot: {
     dur: 2200,
